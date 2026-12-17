@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" role="img" aria-labelledby="title desc"><title id="title">System architecture</title><desc id="desc">Board tasks compete on CPU 1. The local model and collector run on CPU 0. Ethernet carries telemetry to the PC dashboard.</desc><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#55d9ed"/></marker></defs><rect width="1200" height="690" rx="22" fill="#0b1424"/>
+<text x="36" y="45" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="23" font-weight="700">01  /  FROM MODEL DECISION TO OBSERVED EXECUTION</text>
+<rect x="26" y="76" width="805" height="535" rx="18" fill="none" stroke="#304a6b" stroke-width="2"/>
+<text x="47" y="106" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="700">ARRIA 10 BOARD</text>
+<rect x="48" y="128" width="355" height="156" rx="14" fill="#142239" stroke="#2a405f"/><rect x="48" y="142" width="4" height="128" rx="2" fill="#55d9ed"/>
+<text x="68" y="159" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">CPU 1 · experiment core</text>
+<text x="68" y="188" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">CPU workers + UDP receiver</text>
+<text x="68" y="212" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Optional periodic task + memory scan</text>
+<text x="68" y="236" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">All experiment threads share this core</text>
+<rect x="443" y="128" width="365" height="156" rx="14" fill="#142239" stroke="#2a405f"/><rect x="443" y="142" width="4" height="128" rx="2" fill="#ffb765"/>
+<text x="463" y="159" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">CPU 0 · local controller</text>
+<text x="463" y="188" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Causal features → small model</text>
+<text x="463" y="212" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Fixed / original / linear / DT / GBT</text>
+<text x="463" y="236" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Queue preference + time slice + TTL</text>
+<rect x="48" y="350" width="355" height="142" rx="14" fill="#142239" stroke="#2a405f"/><rect x="48" y="364" width="4" height="114" rx="2" fill="#55d9ed"/>
+<text x="68" y="381" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Kernel scheduler</text>
+<text x="68" y="410" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Two Round Robin queues</text>
+<text x="68" y="434" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Actual selection + quantum accounting</text>
+<text x="68" y="458" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Age guard + stale-decision default</text>
+<rect x="443" y="350" width="365" height="142" rx="14" fill="#142239" stroke="#2a405f"/><rect x="443" y="364" width="4" height="114" rx="2" fill="#55d9ed"/>
+<text x="463" y="381" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">eBPF + choice telemetry</text>
+<text x="463" y="410" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Wake → CPU latency + sched_switch</text>
+<text x="463" y="434" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Committed choices and source IDs</text>
+<text x="463" y="458" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Loss detection + board-clock times</text>
+<path d="M225 284 L225 350" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M403 419 L443 419" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M626 350 L626 284" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="647" y="324" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">features</text>
+<path d="M443 237 H422 V385 H403" stroke="#ffb765" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="439" y="310" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">decision</text>
+<rect x="865" y="198" width="305" height="215" rx="14" fill="#142239" stroke="#2a405f"/><rect x="865" y="212" width="4" height="187" rx="2" fill="#55d9ed"/>
+<text x="885" y="229" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">PC · Dashboard</text>
+<text x="885" y="258" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Runner and Ethernet relay</text>
+<text x="885" y="282" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Live timeline + decision tracks</text>
+<text x="885" y="306" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Queues, latency and throughput</text>
+<text x="885" y="330" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Saved runs and comparisons</text>
+<path d="M808 463 L848 463" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M848 463 V306 H865" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="873" y="460" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Ethernet telemetry</text>
+<text x="49" y="548" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="400">Control stays on the board. The PC observes and records the experiment.</text>
+<text x="36" y="651" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">A model proposal is not proof of execution: acknowledgement, selection and context switch are measured separately.</text>
+</svg>

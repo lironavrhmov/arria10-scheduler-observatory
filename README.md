@@ -1,70 +1,119 @@
-# Scheduler Observatory for Intel Arria 10
+# Scheduler Observatory
 
-An experimental Linux scheduler and live observability application for the **Intel Arria 10 SoC, ARM Cortex-A9 (ARMv7)**. A small model running locally on the board chooses a queue preference and time slice; the kernel makes the actual scheduling decisions. The PC dashboard shows both decisions and execution on the board's monotonic clock.
+### Adaptive Linux scheduling you can observe on real hardware
 
-**Research outcome:** the complete Round 2 experiment comprised 54 accepted final trials. No adaptive model consistently improved UDP wake-to-run p99 while retaining at least 95% of matched EEVDF compute throughput across every tested workload. The implementation provides a working platform for studying that trade-off; it is not a claim that AI scheduling universally beats EEVDF.
+![Scheduler Observatory: local AI decisions, kernel scheduling, visible execution](docs/assets/project-overview.svg)
 
-This repository contains project source, trained C model headers, kernel patches/configuration, workload profiles, tests, and documentation. Raw experiment recordings, build products, FPGA/boot images, toolchains, and local credentials are excluded. Historical results below summarize recorded board experiments; the underlying raw datasets are not distributed here.
+[![Source checks](https://github.com/lironavrhmov/arria10-scheduler-observatory/actions/workflows/source-checks.yml/badge.svg)](https://github.com/lironavrhmov/arria10-scheduler-observatory/actions/workflows/source-checks.yml)
+![Platform: Intel Arria 10](https://img.shields.io/badge/Platform-Intel%20Arria%2010-1777B8)
+![CPU: ARM Cortex-A9](https://img.shields.io/badge/CPU-ARM%20Cortex--A9-1D8995)
+![Kernel: Linux 6.12](https://img.shields.io/badge/Kernel-Linux%206.12-DA9E35)
 
-## Architecture
+**Can a small model running on an embedded board reduce the time a UDP thread waits for CPU, while preserving compute throughput?**
 
-```mermaid
-flowchart LR
-    Load[CPU workers + UDP receiver\noptional periodic and memory tasks] --> Kernel[Linux kernel\ntwo Round Robin queues]
-    Kernel --> Trace[eBPF measurements\nactual switches and choices]
-    Trace --> Model[Local controller on CPU 0\nfixed / linear / DT / GBT]
-    Model -->|generation, queue, slice, TTL, origin| Kernel
-    Trace --> Relay[Experiment runner and telemetry relay]
-    Model --> Relay
-    Relay --> UI[PC dashboard\nlive timeline and saved runs]
-```
+We built an experimental kernel scheduler, a local model controller, measurable workloads, and a PC dashboard to answer that question on the **Intel Arria 10 SoC / ARM Cortex-A9**. The model chooses a queue preference and time slice. The kernel controls task scheduling. The dashboard makes their behavior visible on one board-clock timeline.
 
-The baseline board ran `6.12.33-altera-g3234b1ed8956` with eBPF and BPF JIT enabled. The tested Altera ARM32 tree lacked the architecture support required for practical `sched_ext` deployment. Therefore, this project implements the policy in kernel C and uses eBPF for measurement. The experimental kernel identifies as `6.12.33-adaptive-v2+`.
+**Explore:** [The problem](#1-the-problem) · [Our approach](#2-our-approach) · [Dashboard](#3-see-what-actually-ran) · [Experiment](#4-how-we-tested-it) · [Results](#5-what-we-learned) · [Get started](#6-build-and-explore)
 
-### Scheduling policy
+> **Research result:** all 54 final trials completed, but no adaptive model consistently reduced UDP p99 while retaining ≥95% of matched EEVDF compute throughput across every workload. We report both improvements and regressions.
 
-- An opt-in scheduling class manages experiment tasks in CPU and I/O queues, with Round Robin within each queue.
-- A runnable task that exhausts its quantum returns to its queue's tail; blocked tasks re-enter on wakeup.
-- Six model actions combine CPU/I/O preference with **250 µs, 1 ms, or 4 ms** slices.
-- An independent **20 ms age guard** limits starvation. A periodic fair-class service reserve preserves service for ordinary tasks.
-- Decisions carry a generation, TTL, and source. Stale or missing decisions use the kernel default; invalid controller metrics use the configured fixed backup.
-- The optional fifth decision word identifies fixed, original model, retrained linear, decision tree, GBT, or invalid-metrics backup origins.
+## 1. The problem
 
-A model proposal, kernel acknowledgement, committed selection, and actual context switch are separate events. A committed selection can keep the same task running. Retained quanta preserve the generation that allocated them. See [the telemetry contract](round2/common/CONTRACT.md) and [trace layout](round2/kernel/trace-layout.json).
+A CPU-heavy task and a packet receiver can compete for the same processor. Favoring the receiver may improve responsiveness but take CPU time from computation. Favoring computation may preserve throughput while increasing packet-thread waiting time.
 
-### Models and measurement
+Our goal was to **measure and control that trade-off**, using EEVDF as the baseline.
 
-The original linear model is preserved for comparison. Round 2 additionally trains a linear model, decision trees, and gradient-boosted trees against the same six actions, using causal queue/wait/wakeup and recent performance features. Models predict latency, compute retention, processing time, and periodic misses with masks for unavailable targets. Fit, selection, and final workloads are kept separate; phase identifiers are not model inputs.
-
-The collector measures actual scheduler choices, `sched_switch`, and UDP wake-to-first-CPU delay. Compact lossless choice records are decoded by the runner. Sequence gaps, perf-buffer losses, stale decisions, missing wake samples, and disconnected streams remain explicit.
-
-### PC application
-
-The dependency-free Python server and browser dashboard display:
-
-- Connection, run ID, policy, phase and load.
-- The actual thread execution timeline on CPU 1.
-- Waiting/runnable queues and proposed queue/slice versus actual selections.
-- UDP wake p50/p99 and sample count, packet processing, compute throughput, model CPU cost, periodic deadlines, and logical memory scan rate.
-- Run recording, saved timeline review, and matched comparisons.
-
-## Recorded Round 2 results
-
-Preparation included 8 capture stress trials, 18 instrumentation-overhead trials, and 171 fit/selection trials. Final testing used six policies × three workload mixtures × three independent repetitions: **54 accepted trials and 486 phase/cycle results**. Connection-interrupted attempts were retained locally and retried under a documented link-event rule. Validation checked all 54 accepted summary hashes and 71 frozen inputs without mismatches.
-
-All experiment tasks were pinned to **CPU 1**, with controller/collection on **CPU 0**. Mixtures were cumulative:
-
-| Mixture | Tasks |
+| Question | What we measure |
 |---|---|
-| Base | Two xorshift CPU workers plus blocking UDP receiver |
-| Periodic | Base plus a 10 ms periodic task with a 3 ms deadline |
-| Memory | Periodic mixture plus a 32 MiB array scanner |
+| Does UDP receive CPU soon after waking? | Wake-to-first-CPU p50, p99 and sample count |
+| How much compute work is preserved? | Work units/second against matched EEVDF; ≥95% required |
+| Did the model actually influence scheduling? | Proposed decision → kernel receipt → committed selection |
+| What did we pay for adaptation? | Model CPU cost, instrumentation cost and other task performance |
 
-Each final run repeated three cycles of burst, continuous, and sparse traffic, with 8 seconds per phase. The fixed reference selected CPU preference with a 1 ms slice. See [the final workload profile](round2/profiles/final_unseen_8s.json).
+## 2. Our approach
 
-The following cells count phase results that **both reduced UDP p99 and retained ≥95% of matched EEVDF compute throughput**. Only comparisons with at least 20 UDP wake samples in each run enter the denominator.
+![System architecture: experiment core, local controller, eBPF telemetry and PC dashboard](docs/assets/system-architecture.svg)
 
-| Policy | Base | Periodic | Memory | Compute-floor failures out of 81 phase results |
+*Figure 1 — The control loop runs on the board. Ethernet transports measurements to the PC; the PC is not the scheduling controller.*
+
+The implementation has three parts:
+
+1. **Kernel scheduler:** controls queue entry, next-task selection and task quanta.
+2. **Local controller:** uses recent queue/wait/wakeup and performance measurements to select an action.
+3. **Observability pipeline:** records what the model requested, what the kernel accepted, and which thread actually ran.
+
+The tested Altera ARM32 tree lacked the architecture support required for practical `sched_ext` deployment. We implemented the policy in **kernel C**, packaged it as a **Yocto layer patch**, and used **eBPF for measurement**. The experimental kernel was `6.12.33-adaptive-v2+`.
+
+### Two queues, six actions
+
+![Two Round Robin queues feed a shared CPU, subject to model preference and independent safeguards](docs/assets/two-queue-policy.svg)
+
+*Figure 2 — Tasks rotate within their own queue. Model preference is subject to kernel state, starvation guards and retained quanta.*
+
+| Model output | Available choices |
+|---|---|
+| Preferred queue | CPU or I/O |
+| Requested time slice | 250 µs, 1 ms or 4 ms |
+| Action space | Six queue/slice combinations |
+
+An independent **20 ms age guard**, stale-decision defaults, and a periodic fair-class service reserve provide safeguards. Runnable tasks return to their queue's tail when their slice expires; blocked tasks re-enter after waking.
+
+The original model, retrained linear model, decision tree and GBT share the same action space. [Read the kernel and telemetry details →](docs/ARCHITECTURE.md)
+
+## 3. See what actually ran
+
+![Scheduler Observatory displaying a completed, recorded Arria 10 experiment](docs/assets/dashboard-recorded-run.png)
+
+*Figure 3 — Screenshot of the application displaying real recorded board telemetry from a completed final run. This is a historical view, not a currently running experiment. Its rolling metrics describe the displayed window, not the complete final comparison.*
+
+The dashboard connects scheduling decisions to measured behavior:
+
+| View | What it explains |
+|---|---|
+| Thread timeline | Which experiment thread actually occupied CPU 1, and when |
+| Queue and decision tracks | Waiting tasks, preferred queue, requested slice and committed choices |
+| Latency and throughput | UDP p50/p99/sample count alongside compute work per second |
+| Model and task cost | Inference CPU, packet processing, periodic deadlines and memory scan rate |
+| Saved runs and gaps | Historical comparisons, missing events and connection state |
+
+**A model proposal is not proof of execution.** Acknowledgements, committed selections and context switches are separate events. A committed selection may keep the same thread running; a retained quantum can belong to an earlier model update.
+
+## 4. How we tested it
+
+![Experiment process: fit and selection, frozen models, then 54 held-out final trials](docs/assets/experiment-design.svg)
+
+*Figure 4 — Models and fixed settings were frozen before final evaluation. Three cycles inside one run are not three independent trials.*
+
+### Workloads on one shared core
+
+All experiment tasks competed on **CPU 1**. The controller and collection ran on **CPU 0**. Workloads were cumulative:
+
+| Mixture | Tasks competing on CPU 1 |
+|---|---|
+| **Base** | Two xorshift CPU workers + blocking UDP receiver |
+| **Periodic** | Base + a 10 ms periodic task with a 3 ms deadline |
+| **Memory** | Periodic + a scanner over a 32 MiB array |
+
+The final profile repeated burst, continuous and sparse UDP phases, each lasting 8 seconds, over three cycles. [Inspect the exact workload profile →](round2/profiles/final_unseen_8s.json)
+
+### Comparison and validation
+
+| Preparation | Final evaluation |
+|---|---|
+| 8 capture stress trials | 6 policies: EEVDF, fixed, original model, linear, DT and GBT |
+| 18 instrumentation-overhead trials | 3 workload mixtures |
+| 171 fit/selection trials | 3 independent repetitions per policy/mixture |
+| Separate fit, selection and held-out workloads | **54 accepted trials · 486 phase/cycle results** |
+
+The same affinity, load and measurement method were used for matched policy comparisons. Interrupted network attempts were retained and retried under a documented link-event rule. Final validation checked 54 summary hashes and 71 frozen inputs without mismatches.
+
+## 5. What we learned
+
+**The scheduling mechanism worked, and models received real opportunities to change task order. The performance benefit depended on workload and policy.**
+
+The table counts phase results that **both improved UDP p99 and retained ≥95% compute throughput**. Denominators contain only comparisons with at least 20 UDP wake samples in both runs.
+
+| Policy | Base | Periodic | Memory | Compute-floor failures¹ |
 |---|---:|---:|---:|---:|
 | Fixed CPU-first, 1 ms | 0/9 | 0/9 | 0/9 | 0 |
 | Original model | 17/18 | 18/18 | 18/18 | 27 |
@@ -72,44 +121,84 @@ The following cells count phase results that **both reduced UDP p99 and retained
 | Decision tree | 10/16 | 0/9 | 0/9 | 3 |
 | GBT | 3/18 | 0/14 | 0/15 | 13 |
 
-The decision tree showed a useful base-workload trade-off, but no architecture met the objective consistently across all mixtures. Phases within one run are not independent repetitions. Independent p99 values were not averaged or pooled, and these observations do not establish statistical significance. A continuously runnable UDP receiver can produce zero wake events: its wake latency is unavailable, not zero.
+¹ Out of 81 phase/cycle results per policy. These are not 81 independent trials.
 
-Measured Cortex-A9 inference cost, including the benchmark loop overhead, was approximately:
+- **Fixed scheduling** preserved compute throughput but did not achieve the combined goal.
+- **The original model** frequently improved UDP responsiveness but violated the compute floor in 27 phases.
+- **The decision tree** showed useful base-workload behavior, with fewer compute violations than the other adaptive models; this did not generalize across all mixtures.
+- **Linear and GBT** did not establish a general improvement.
 
-| Model | CPU time per call |
+Missing wake samples remain unavailable. A continuously runnable UDP receiver may produce no wake events; that does not mean zero latency. Independent p99 values were not averaged or pooled, and these observations do not establish statistical significance.
+
+### Model cost is small; policy quality still matters
+
+![Measured gross CPU time per inference on Cortex-A9](docs/assets/inference-cost.svg)
+
+*Figure 5 — Recorded Cortex-A9 benchmark, 64,000 calls per model. Values include benchmark-loop overhead. Inference speed alone does not establish better scheduling.*
+
+Full instrumentation reduced median compute throughput by **1.53%–5.40%**, depending on phase/workload. All final policies used matched instrumentation.
+
+### Did the model have a chance to matter?
+
+| Guarded final-window count | Observed |
 |---|---:|
-| Original model | 0.55 µs |
-| Retrained linear | 3.12 µs |
-| Decision tree | 2.22 µs |
-| GBT | 16.48 µs |
+| Model updates | **24,915** |
+| Controller backup updates | **1** |
+| Model applications with waiting tasks in both queues | **2,592,151** |
+| Model-driven queue changes versus the same-state fixed reference, with both queues waiting | **287,815** |
 
-Full instrumentation reduced median compute throughput by 1.53%–5.40%, depending on workload/phase. All final policies used matched instrumentation.
+Applications are scheduler-selection occurrences, not unique model updates or context switches. The fixed reference evaluates the same current state; it does not simulate an alternative execution history.
 
-In guarded final windows there were **24,915 model updates**, **one controller backup update**, and **2,592,151 model applications while both queues had waiting tasks**. There were 287,815 model-driven queue changes versus the same-state fixed reference. Applications are selection occurrences, not unique updates or context switches; the reference is a one-step comparison rather than an alternative execution history.
+[Read the detailed results and interpretation →](docs/RESULTS.md)
 
-## Repository map
+## 6. Build and explore
 
-| Path | Purpose |
+The repository includes **project source, model C headers, kernel patches/configuration, workload profiles, tests, and documentation assets**. Vendor kernel trees, toolchains, boot images, raw run recordings and credentials are excluded.
+
+### Start the PC dashboard
+
+```bash
+python3 pc/server.py --port 8765 --tcp-bind 127.0.0.1 --tcp-port 8766 \
+  --runs evidence/runs --round2-runs round2/runs
+```
+
+Open **http://127.0.0.1:8765/**. An empty checkout waits for telemetry; the dashboard screenshot above was captured using recordings retained in the original experiment environment.
+
+### Choose your next step
+
+| Goal | Guide or source |
 |---|---|
-| `round2/meta-adaptive-v2/` | Aggregate Yocto kernel patch and configuration |
-| `round2/kernel/` | Kernel build helpers, runtime probe and trace format checker |
-| `round2/measurement/` | CPU/UDP/periodic/memory workload, BPF collector and packet sender |
-| `round2/control/` | Board controller, feature extraction, training/export and analysis |
-| `round2/models/` | Trained C headers, including the preserved original model |
-| `round2/scripts/` | Experiment runner, lossless decoder, provenance and comparison tools |
-| `round2/profiles/` | Workload profiles for calibration and held-out final experiments |
-| `round2/tests/` | Offline analysis, protocol, workload and provenance tests |
-| `pc/` | Live server, frontend and frontend/backend tests |
-| `common/`, `control/`, `measurement/`, `scripts/`, `meta-adaptive/` | Round 1 implementation and shared dependencies retained for compatibility |
+| Build the ARM tools and kernel | [Build and run guide](docs/BUILD-AND-RUN.md) |
+| Understand the control interface | [Telemetry contract](round2/common/CONTRACT.md) |
+| Inspect the scheduler changes | [Aggregate Yocto patch](round2/meta-adaptive-v2/recipes-kernel/linux/files/0001-sched-adaptive-v2-choice-trace.patch) |
+| Train and export models from your own recordings | [Training pipeline](round2/control/train_models.py) |
+| Check software behavior offline | [CI workflow](.github/workflows/source-checks.yml) |
+| Regenerate the README illustrations | [Asset sources](docs/assets/README.md) |
 
-Start with [build and run instructions](docs/BUILD-AND-RUN.md). The complete vendor kernel is not vendored: apply the aggregate patch to the documented Altera revision. Use either the Round 1 layer or the Round 2 layer, never both.
+## 7. Find your way around the source
 
-## Validation and scope
+```text
+round2/
+├── meta-adaptive-v2/  Kernel patch and Yocto configuration
+├── kernel/            Build helpers, runtime probe, trace layout
+├── measurement/       Workloads, UDP sender and eBPF collector
+├── control/           Controller, training, export and analysis
+├── models/            Trained C headers
+├── scripts/           Runner, decoder and comparison tools
+├── profiles/          Calibration and final workload profiles
+└── tests/             Offline regression tests
+pc/                    Dashboard server, frontend and tests
+docs/                  Build guide, architecture, results and visuals
+```
 
-The ARM kernel and application binaries were built and tested on the board. The Round 2 runtime probe passed 53 checks, and the live trace format matched 46 fields. Patch reapplication and Yocto recipe parsing were checked; a fresh complete BitBake image build was not performed.
+Root-level `common/`, `control/`, `measurement/`, `scripts/` and `meta-adaptive/` retain Round 1/shared dependencies. Use either the v1 or v2 kernel layer, never both.
 
-Board experiments used temporary RAM boot. Reboot/power loss returns to the persistent image. Hardware boot assets and raw recorded runs must be supplied separately to reproduce board execution or historical analysis. The source repository supports rebuilding the implementation and collecting new data; it cannot independently regenerate the historical training dataset from the published files.
+## 8. Reproducibility and scope
 
-See [licensing and third-party notices](NOTICE.md). Kernel changes retain their Linux licensing obligations. No independent license grant for the remaining project code is selected in this publication.
+- The ARM kernel and tools were built and tested on the board. The runtime probe passed **53 checks** and the live trace format matched **46 fields**.
+- Patch reapplication and Yocto recipe parsing were checked. A fresh complete BitBake image build was not performed.
+- Experiments used temporary RAM boot; reboot returns to the persistent image. Boot assets must come from your board distribution.
+- Raw historical recordings are not published. This repository supports rebuilding the implementation and collecting new measurements; it cannot recreate the historical training dataset from source alone.
+- GitHub Actions checks software behavior. Hardware acceptance requires an actual Arria 10 board.
 
-Offline regression checks are defined in [the GitHub Actions workflow](.github/workflows/source-checks.yml). Hardware acceptance still requires the Arria 10 board and cannot be inferred from CI alone.
+See [licensing and third-party notices](NOTICE.md). Existing kernel/SPDX licensing obligations are retained; no additional standalone license for the remaining project code has been selected.

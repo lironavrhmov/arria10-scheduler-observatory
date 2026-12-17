@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" role="img" aria-labelledby="title desc"><title id="title">Scheduler Observatory</title><desc id="desc">An experimental adaptive Linux scheduler for Intel Arria 10 ARMv7 with real board telemetry.</desc><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#55d9ed"/></marker></defs><rect width="1200" height="330" rx="22" fill="#0b1424"/>
+<text x="48" y="50" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="650">SYSTEMS RESEARCH  /  INTEL ARRIA 10</text>
+<text x="48" y="112" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="44" font-weight="750">Scheduler Observatory</text>
+<text x="48" y="154" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="20" font-weight="400">Local AI decisions. Kernel scheduling. Visible execution.</text>
+<text x="48" y="225" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="700">TARGET</text>
+<text x="48" y="254" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="600">Lower UDP p99</text>
+<text x="340" y="225" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="700">CONSTRAINT</text>
+<text x="340" y="254" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="600">Retain ≥95% compute</text>
+<text x="650" y="225" fill="#79dfb3" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="700">EVIDENCE</text>
+<text x="650" y="254" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="600">54 final board trials</text>
+<rect x="989" y="72" width="145" height="145" rx="18" fill="#142239" stroke="#55d9ed" stroke-width="2"/>
+<path d="M973 88 h16 M1134 88 h16" stroke="#55d9ed" stroke-width="3"/>
+<path d="M973 110 h16 M1134 110 h16" stroke="#55d9ed" stroke-width="3"/>
+<path d="M973 132 h16 M1134 132 h16" stroke="#55d9ed" stroke-width="3"/>
+<path d="M973 154 h16 M1134 154 h16" stroke="#55d9ed" stroke-width="3"/>
+<path d="M973 176 h16 M1134 176 h16" stroke="#55d9ed" stroke-width="3"/>
+<path d="M973 198 h16 M1134 198 h16" stroke="#55d9ed" stroke-width="3"/>
+<text x="1012" y="120" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="22" font-weight="700">ARMv7</text>
+<text x="1006" y="151" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="400">Cortex-A9</text>
+<text x="1013" y="180" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="400">Linux 6.12</text>
+<text x="48" y="302" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="400">Research prototype • tested on hardware • mixed performance outcomes reported</text>
+</svg>

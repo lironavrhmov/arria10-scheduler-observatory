@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 495" role="img" aria-labelledby="title desc"><title id="title">Experiment design</title><desc id="desc">Fit and selection are separate from final evaluation. Six policies and three workloads each have three independent repetitions.</desc><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#55d9ed"/></marker></defs><rect width="1200" height="495" rx="22" fill="#0b1424"/>
+<text x="36" y="48" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="23" font-weight="700">03  /  TRAIN FIRST. EVALUATE ON HELD-OUT WORKLOADS.</text>
+<rect x="40" y="91" width="320" height="133" rx="14" fill="#142239" stroke="#2a405f"/><rect x="40" y="105" width="4" height="105" rx="2" fill="#55d9ed"/>
+<text x="60" y="122" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">171 calibration trials</text>
+<text x="60" y="151" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Fit → train coefficients / trees</text>
+<text x="60" y="175" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Selection → parameters + fixed rule</text>
+<text x="60" y="199" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Whole-run data splits</text>
+<path d="M360 158 L427 158" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="443" y="91" width="305" height="133" rx="14" fill="#142239" stroke="#2a405f"/><rect x="443" y="105" width="4" height="105" rx="2" fill="#ffb765"/>
+<text x="463" y="122" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Freeze before final tests</text>
+<text x="463" y="151" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Model headers + fixed actions</text>
+<text x="463" y="175" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Workload, binaries and provenance</text>
+<text x="463" y="199" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">No final-data tuning</text>
+<path d="M748 158 L815 158" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="831" y="91" width="329" height="133" rx="14" fill="#142239" stroke="#2a405f"/><rect x="831" y="105" width="4" height="105" rx="2" fill="#79dfb3"/>
+<text x="851" y="122" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">54 accepted final trials</text>
+<text x="851" y="151" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">6 policies × 3 mixtures × 3 repeats</text>
+<text x="851" y="175" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Same core affinity + measurement</text>
+<text x="851" y="199" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">486 phase/cycle results</text>
+<text x="42" y="278" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="650">ONE FINAL RUN · 3 CYCLES · 8 SECONDS PER PHASE</text>
+<rect x="42" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#ffb765"/>
+<text x="50" y="333" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">BURST</text>
+<rect x="166" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#55d9ed"/>
+<text x="174" y="333" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">CONTINUOUS</text>
+<rect x="290" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#79dfb3"/>
+<text x="298" y="333" fill="#79dfb3" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">SPARSE</text>
+<text x="42" y="383" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Cycle 1</text>
+<rect x="414" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#ffb765"/>
+<text x="422" y="333" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">BURST</text>
+<rect x="538" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#55d9ed"/>
+<text x="546" y="333" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">CONTINUOUS</text>
+<rect x="662" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#79dfb3"/>
+<text x="670" y="333" fill="#79dfb3" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">SPARSE</text>
+<text x="414" y="383" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Cycle 2</text>
+<rect x="786" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#ffb765"/>
+<text x="794" y="333" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">BURST</text>
+<rect x="910" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#55d9ed"/>
+<text x="918" y="333" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">CONTINUOUS</text>
+<rect x="1034" y="301" width="116" height="55" rx="8" fill="#142239" stroke="#79dfb3"/>
+<text x="1042" y="333" fill="#79dfb3" font-family="DejaVu Sans,Arial,sans-serif" font-size="10" font-weight="650">SPARSE</text>
+<text x="786" y="383" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Cycle 3</text>
+<text x="42" y="432" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="600">Metric: UDP wake-to-run p99, subject to compute throughput ≥95% of matched EEVDF.</text>
+<text x="42" y="464" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="400">Three cycles in one run are not three independent trials. Missing wake samples remain unavailable.</text>
+</svg>

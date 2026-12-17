@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 530" role="img" aria-labelledby="title desc"><title id="title">Two-queue scheduling policy</title><desc id="desc">CPU and I/O tasks have separate Round Robin queues. Model preference, age and stale-decision guards guide actual selection.</desc><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#55d9ed"/></marker></defs><rect width="1200" height="530" rx="22" fill="#0b1424"/>
+<text x="36" y="48" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="23" font-weight="700">02  /  TWO QUEUES, ONE SHARED CPU</text>
+<text x="50" y="122" fill="#55d9ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">CPU queue</text>
+<rect x="50" y="144" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="50" y="158" width="4" height="41" rx="2" fill="#55d9ed"/>
+<text x="70" y="175" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">CPU A</text>
+<rect x="203" y="144" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="203" y="158" width="4" height="41" rx="2" fill="#55d9ed"/>
+<text x="223" y="175" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">CPU B</text>
+<rect x="356" y="144" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="356" y="158" width="4" height="41" rx="2" fill="#55d9ed"/>
+<text x="376" y="175" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Memory*</text>
+<text x="52" y="237" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Round Robin · slice expires → tail; block → leave; wake → re-enter</text>
+<text x="50" y="266" fill="#ffb765" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">I/O queue</text>
+<rect x="50" y="288" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="50" y="302" width="4" height="41" rx="2" fill="#ffb765"/>
+<text x="70" y="319" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">UDP</text>
+<rect x="203" y="288" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="203" y="302" width="4" height="41" rx="2" fill="#ffb765"/>
+<text x="223" y="319" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Periodic*</text>
+<rect x="356" y="288" width="139" height="69" rx="14" fill="#142239" stroke="#2a405f"/><rect x="356" y="302" width="4" height="41" rx="2" fill="#ffb765"/>
+<text x="376" y="319" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">…</text>
+<text x="52" y="381" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" font-weight="400">Round Robin · slice expires → tail; block → leave; wake → re-enter</text>
+<path d="M503 178 L728 238" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M503 322 L728 263" stroke="#55d9ed" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="745" y="180" width="390" height="145" rx="14" fill="#142239" stroke="#2a405f"/><rect x="745" y="194" width="4" height="117" rx="2" fill="#55d9ed"/>
+<text x="765" y="211" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Next task + bounded quantum</text>
+<text x="765" y="240" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Prefer CPU or I/O</text>
+<text x="765" y="264" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">250 µs / 1 ms / 4 ms</text>
+<text x="765" y="288" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Running task may retain its allocation</text>
+<rect x="745" y="350" width="390" height="105" rx="14" fill="#142239" stroke="#2a405f"/><rect x="745" y="364" width="4" height="77" rx="2" fill="#79dfb3"/>
+<text x="765" y="381" fill="#ecf3ff" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="650">Independent safeguards</text>
+<text x="765" y="410" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">20 ms age rule · TTL default</text>
+<text x="765" y="434" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="400">Periodic fair-class service reserve</text>
+<text x="50" y="445" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="400">* Optional tasks depend on workload mixture.</text>
+<text x="50" y="484" fill="#a5b7d1" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="400">Decisions choose a preference; kernel state, guards and remaining quantum determine the committed result.</text>
+</svg>
