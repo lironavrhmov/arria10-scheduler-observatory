@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "name": "fit_b",
+  "cycles": 2,
+  "phases": [
+    {
+      "name": "continuous",
+      "seconds": 3,
+      "rate": 12000,
+      "burst": 12,
+      "work_iterations": 12288,
+      "guard_ms": 150
+    },
+    {
+      "name": "burst",
+      "seconds": 3,
+      "rate": 3000,
+      "burst": 120,
+      "work_iterations": 6144,
+      "guard_ms": 150
+    },
+    {
+      "name": "sparse",
+      "seconds": 3,
+      "rate": 400,
+      "burst": 1,
+      "work_iterations": 1536,
+      "guard_ms": 150
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "name": "final_unseen",
+  "cycles": 3,
+  "phases": [
+    {
+      "name": "burst",
+      "seconds": 5,
+      "rate": 2400,
+      "burst": 96,
+      "work_iterations": 7168,
+      "guard_ms": 150
+    },
+    {
+      "name": "continuous",
+      "seconds": 5,
+      "rate": 10000,
+      "burst": 10,
+      "work_iterations": 10240,
+      "guard_ms": 150
+    },
+    {
+      "name": "sparse",
+      "seconds": 5,
+      "rate": 300,
+      "burst": 1,
+      "work_iterations": 1024,
+      "guard_ms": 150
+    }
+  ]
+}

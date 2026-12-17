@@ -1,0 +1,1149 @@
+From: Arria10 scheduler experiment <experiment@localhost>
+Subject: [PATCH] sched: add opt-in two-queue class and final-choice trace ABI v2
+
+Aggregate patch against the original Altera 6.12.33 source, including the v1
+scheduling policy and v2 root-gated actual core selection instrumentation.
+Keep decision receipt, actual queue selection and retained quantum provenance
+separate. A read-only same-state fixed reference is not a full alternate run.
+
+Upstream-Status: Inappropriate [project-specific experiment]
+Signed-off-by: Arria10 scheduler experiment <experiment@localhost>
+---
+--- a/include/uapi/linux/sched.h
++++ b/include/uapi/linux/sched.h
+@@ -119,6 +119,7 @@
+ #define SCHED_IDLE		5
+ #define SCHED_DEADLINE		6
+ #define SCHED_EXT		7
++#define SCHED_ADAPTIVE		8 /* Arria10 opt-in experiment */
+ 
+ /* Can be ORed in to make sure the process is reverted back to SCHED_NORMAL on fork */
+ #define SCHED_RESET_ON_FORK     0x40000000
+--- a/include/linux/sched.h
++++ b/include/linux/sched.h
+@@ -835,6 +835,16 @@
+ 	int				normal_prio;
+ 	unsigned int			rt_priority;
+ 
++#ifdef CONFIG_SCHED_ADAPTIVE
++	struct list_head adaptive_node;
++	u64 adaptive_remaining_ns;
++	u64 adaptive_slice_ns;
++	u64 adaptive_slice_generation;
++	u64 adaptive_timer_ns;
++	u32 adaptive_slice_origin;
++	u64 adaptive_wait_ns;
++	u32 adaptive_queue;
++#endif
+ 	struct sched_entity		se;
+ 	struct sched_rt_entity		rt;
+ 	struct sched_dl_entity		dl;
+--- a/include/linux/sched/adaptive.h
++++ b/include/linux/sched/adaptive.h
+@@ -0,0 +1,61 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _LINUX_SCHED_ADAPTIVE_H
++#define _LINUX_SCHED_ADAPTIVE_H
++#include <linux/types.h>
++/* Fixed-width trace ABI v2: no pointers, longs, bitfields or variable arrays. */
++struct adaptive_choice {
++	u64 ts_ns;
++	u64 selection_id;
++	u64 decision_id;
++	u64 slice_decision_id;
++	u64 decision_received_ns;
++	u64 decision_age_ns;
++	u64 effective_slice_ns;
++	u64 remaining_ns;
++	u64 timer_ns;
++	u64 requested_slice_ns;
++	u64 reference_slice_ns;
++	u64 reference_effective_slice_ns;
++	u64 reference_remaining_ns;
++	u64 reference_id;
++	u64 wait_cpu_ns;
++	u64 wait_io_ns;
++	u32 cpu;
++	s32 prev_tid;
++	s32 selected_tid;
++	s32 selected_queue;
++	s32 running_tid;
++	s32 running_queue;
++	u32 runnable_cpu;
++	u32 runnable_io;
++	u32 waiting_cpu;
++	u32 waiting_io;
++	u32 fresh_slice;
++	u32 decision_used;
++	u32 origin;
++	u32 slice_origin;
++	u32 reason;
++	s32 reference_queue;
++	s32 reference_selected_tid;
++	u32 reference_fresh_slice;
++	u32 reference_reason;
++	u32 reference_valid;
++	u32 changed_queue;
++	u32 changed_slice;
++	u32 switched;
++	u32 queue_from_decision;
++	u32 slice_from_decision;
++	u32 first_use;
++};
++#define AD_REASON_DECISION 1U
++#define AD_REASON_TTL 2U
++#define AD_REASON_NO_DECISION 4U
++#define AD_REASON_AGE 8U
++#define AD_REASON_EMPTY 16U
++#define AD_REASON_RESERVE 32U
++#define AD_REASON_HIGHER 64U
++#define AD_REASON_NO_ADAPTIVE 128U
++#define AD_REASON_OTHER 256U
++#define AD_REASON_RETAINED 512U
++#define AD_REASON_SAME_TASK 1024U
++#endif
+--- a/include/asm-generic/vmlinux.lds.h
++++ b/include/asm-generic/vmlinux.lds.h
+@@ -132,6 +132,7 @@
+ 	*(__stop_sched_class)			\
+ 	*(__dl_sched_class)			\
+ 	*(__rt_sched_class)			\
++	*(__adaptive_sched_class)		\
+ 	*(__fair_sched_class)			\
+ 	*(__ext_sched_class)			\
+ 	*(__idle_sched_class)			\
+--- a/include/trace/events/adaptive.h
++++ b/include/trace/events/adaptive.h
+@@ -0,0 +1,105 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#undef TRACE_SYSTEM
++#define TRACE_SYSTEM adaptive
++#if !defined(_TRACE_ADAPTIVE_H) || defined(TRACE_HEADER_MULTI_READ)
++#define _TRACE_ADAPTIVE_H
++#include <linux/tracepoint.h>
++#include <linux/sched/adaptive.h>
++TRACE_EVENT(scheduler_choice,
++	TP_PROTO(const struct adaptive_choice *c),
++	TP_ARGS(c),
++	TP_STRUCT__entry(
++		__field(u64, ts_ns)
++		__field(u64, selection_id)
++		__field(u64, decision_id)
++		__field(u64, slice_decision_id)
++		__field(u64, decision_received_ns)
++		__field(u64, decision_age_ns)
++		__field(u64, effective_slice_ns)
++		__field(u64, remaining_ns)
++		__field(u64, timer_ns)
++		__field(u64, requested_slice_ns)
++		__field(u64, reference_slice_ns)
++		__field(u64, reference_effective_slice_ns)
++		__field(u64, reference_remaining_ns)
++		__field(u64, reference_id)
++		__field(u64, wait_cpu_ns)
++		__field(u64, wait_io_ns)
++		__field(u32, cpu)
++		__field(s32, prev_tid)
++		__field(s32, selected_tid)
++		__field(s32, selected_queue)
++		__field(s32, running_tid)
++		__field(s32, running_queue)
++		__field(u32, runnable_cpu)
++		__field(u32, runnable_io)
++		__field(u32, waiting_cpu)
++		__field(u32, waiting_io)
++		__field(u32, fresh_slice)
++		__field(u32, decision_used)
++		__field(u32, origin)
++		__field(u32, slice_origin)
++		__field(u32, reason)
++		__field(s32, reference_queue)
++		__field(s32, reference_selected_tid)
++		__field(u32, reference_fresh_slice)
++		__field(u32, reference_reason)
++		__field(u32, reference_valid)
++		__field(u32, changed_queue)
++		__field(u32, changed_slice)
++		__field(u32, switched)
++		__field(u32, queue_from_decision)
++		__field(u32, slice_from_decision)
++		__field(u32, first_use)
++	),
++	TP_fast_assign(
++		__entry->ts_ns = c->ts_ns;
++		__entry->selection_id = c->selection_id;
++		__entry->decision_id = c->decision_id;
++		__entry->slice_decision_id = c->slice_decision_id;
++		__entry->decision_received_ns = c->decision_received_ns;
++		__entry->decision_age_ns = c->decision_age_ns;
++		__entry->effective_slice_ns = c->effective_slice_ns;
++		__entry->remaining_ns = c->remaining_ns;
++		__entry->timer_ns = c->timer_ns;
++		__entry->requested_slice_ns = c->requested_slice_ns;
++		__entry->reference_slice_ns = c->reference_slice_ns;
++		__entry->reference_effective_slice_ns = c->reference_effective_slice_ns;
++		__entry->reference_remaining_ns = c->reference_remaining_ns;
++		__entry->reference_id = c->reference_id;
++		__entry->wait_cpu_ns = c->wait_cpu_ns;
++		__entry->wait_io_ns = c->wait_io_ns;
++		__entry->cpu = c->cpu;
++		__entry->prev_tid = c->prev_tid;
++		__entry->selected_tid = c->selected_tid;
++		__entry->selected_queue = c->selected_queue;
++		__entry->running_tid = c->running_tid;
++		__entry->running_queue = c->running_queue;
++		__entry->runnable_cpu = c->runnable_cpu;
++		__entry->runnable_io = c->runnable_io;
++		__entry->waiting_cpu = c->waiting_cpu;
++		__entry->waiting_io = c->waiting_io;
++		__entry->fresh_slice = c->fresh_slice;
++		__entry->decision_used = c->decision_used;
++		__entry->origin = c->origin;
++		__entry->slice_origin = c->slice_origin;
++		__entry->reason = c->reason;
++		__entry->reference_queue = c->reference_queue;
++		__entry->reference_selected_tid = c->reference_selected_tid;
++		__entry->reference_fresh_slice = c->reference_fresh_slice;
++		__entry->reference_reason = c->reference_reason;
++		__entry->reference_valid = c->reference_valid;
++		__entry->changed_queue = c->changed_queue;
++		__entry->changed_slice = c->changed_slice;
++		__entry->switched = c->switched;
++		__entry->queue_from_decision = c->queue_from_decision;
++		__entry->slice_from_decision = c->slice_from_decision;
++		__entry->first_use = c->first_use;
++	),
++	TP_printk("selection=%llu prev=%d next=%d queue=%d decision=%llu slice_decision=%llu reason=%u switched=%u",
++		__entry->selection_id, __entry->prev_tid, __entry->selected_tid,
++		__entry->selected_queue, __entry->decision_id,
++		__entry->slice_decision_id, __entry->reason, __entry->switched)
++);
++#endif
++#include <trace/define_trace.h>
+--- a/kernel/sched/sched.h
++++ b/kernel/sched/sched.h
+@@ -219,6 +219,10 @@
+ 
+ static inline bool valid_policy(int policy)
+ {
++#ifdef CONFIG_SCHED_ADAPTIVE
++	if (policy == SCHED_ADAPTIVE)
++		return true;
++#endif
+ 	return idle_policy(policy) || fair_policy(policy) ||
+ 		rt_policy(policy) || dl_policy(policy);
+ }
+@@ -1102,6 +1106,23 @@
+  * (such as the load balancing or the thread migration code), lock
+  * acquire operations must be ordered by ascending &runqueue.
+  */
++#ifdef CONFIG_SCHED_ADAPTIVE
++#include <linux/sched/adaptive.h>
++struct adaptive_rq {
++	struct adaptive_choice choice;
++	bool choice_valid, record_selection;
++	u64 selection_sequence, last_used_generation;
++	u64 choice_adaptive, choice_both_runnable, choice_both_waiting;
++	u64 choice_changed_queue, choice_changed_slice, choice_first_uses, choice_events;
++	struct list_head queue[2];
++	unsigned int nr[2], last_queue;
++	u64 period_ns, used_ns, wakeups, overrides;
++	u64 last_dispatch_ns, last_generation;
++	int last_tid;
++	struct hrtimer timer;
++	struct rq *rq;
++};
++#endif
+ struct rq {
+ 	/* runqueue lock: */
+ 	raw_spinlock_t		__lock;
+@@ -1134,6 +1155,9 @@
+ #define UCLAMP_FLAG_IDLE 0x01
+ #endif
+ 
++#ifdef CONFIG_SCHED_ADAPTIVE
++	struct adaptive_rq adaptive;
++#endif
+ 	struct cfs_rq		cfs;
+ 	struct rt_rq		rt;
+ 	struct dl_rq		dl;
+@@ -2490,6 +2514,22 @@
+ extern const struct sched_class dl_sched_class;
+ extern const struct sched_class rt_sched_class;
+ extern const struct sched_class fair_sched_class;
++#ifdef CONFIG_SCHED_ADAPTIVE
++extern const struct sched_class adaptive_sched_class;
++extern void init_adaptive_rq(struct rq *rq);
++extern bool adaptive_instrument_enabled;
++extern unsigned int adaptive_instrument_cpu;
++extern void adaptive_record_choice(struct rq *rq, struct task_struct *prev,
++				  struct task_struct *next);
++static inline void adaptive_begin_selection(struct rq *rq)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	a->record_selection = READ_ONCE(adaptive_instrument_enabled) &&
++		cpu_of(rq) == READ_ONCE(adaptive_instrument_cpu);
++	if (a->record_selection)
++		a->choice_valid = false;
++}
++#endif
+ extern const struct sched_class idle_sched_class;
+ 
+ #ifdef CONFIG_SCHED_CLASS_EXT
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -4432,6 +4432,16 @@
+  */
+ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
+ {
++#ifdef CONFIG_SCHED_ADAPTIVE
++	INIT_LIST_HEAD(&p->adaptive_node);
++	p->adaptive_remaining_ns = 0;
++	p->adaptive_slice_ns = 0;
++	p->adaptive_slice_generation = 0;
++	p->adaptive_slice_origin = 0;
++	p->adaptive_timer_ns = 0;
++	p->adaptive_wait_ns = 0;
++	p->adaptive_queue = 0;
++#endif
+ 	p->on_rq			= 0;
+ 
+ 	p->se.on_rq			= 0;
+@@ -4670,6 +4680,11 @@
+ int sched_fork(unsigned long clone_flags, struct task_struct *p)
+ {
+ 	__sched_fork(clone_flags, p);
++#ifdef CONFIG_SCHED_ADAPTIVE
++	/* Enrollment is per-thread and never inherited by children. */
++	if (p->policy == SCHED_ADAPTIVE)
++		p->policy = SCHED_NORMAL;
++#endif
+ 	/*
+ 	 * We mark the process as NEW here. This guarantees that
+ 	 * nobody will actually run it, and a signal or other external
+@@ -6638,6 +6653,9 @@
+ 	rq->clock_update_flags <<= 1;
+ 	update_rq_clock(rq);
+ 	rq->clock_update_flags = RQCF_UPDATED;
++#ifdef CONFIG_SCHED_ADAPTIVE
++	adaptive_begin_selection(rq);
++#endif
+ 
+ 	switch_count = &prev->nivcsw;
+ 
+@@ -6662,6 +6680,10 @@
+ 
+ 	next = pick_next_task(rq, prev, &rf);
+ picked:
++#ifdef CONFIG_SCHED_ADAPTIVE
++	if (rq->adaptive.record_selection)
++		adaptive_record_choice(rq, prev, next);
++#endif
+ 	clear_tsk_need_resched(prev);
+ 	clear_preempt_need_resched();
+ #ifdef CONFIG_SCHED_DEBUG
+@@ -7047,6 +7069,10 @@
+ 
+ const struct sched_class *__setscheduler_class(int policy, int prio)
+ {
++#ifdef CONFIG_SCHED_ADAPTIVE
++	if (policy == SCHED_ADAPTIVE && !rt_prio(prio) && !dl_prio(prio))
++		return &adaptive_sched_class;
++#endif
+ 	if (dl_prio(prio))
+ 		return &dl_sched_class;
+ 
+@@ -8453,6 +8479,9 @@
+ 		rq->nr_running = 0;
+ 		rq->calc_load_active = 0;
+ 		rq->calc_load_update = jiffies + LOAD_FREQ;
++#ifdef CONFIG_SCHED_ADAPTIVE
++		init_adaptive_rq(rq);
++#endif
+ 		init_cfs_rq(&rq->cfs);
+ 		init_rt_rq(&rq->rt);
+ 		init_dl_rq(&rq->dl);
+--- a/kernel/sched/syscalls.c
++++ b/kernel/sched/syscalls.c
+@@ -469,6 +469,10 @@
+ 					 const struct sched_attr *attr,
+ 					 int policy, int reset_on_fork)
+ {
++#ifdef CONFIG_SCHED_ADAPTIVE
++	if (policy == SCHED_ADAPTIVE)
++		goto req_priv;
++#endif
+ 	if (fair_policy(policy)) {
+ 		if (attr->sched_nice < task_nice(p) &&
+ 		    !is_nice_reduction(p, attr->sched_nice))
+@@ -1537,6 +1541,9 @@
+ 	case SCHED_BATCH:
+ 	case SCHED_IDLE:
+ 	case SCHED_EXT:
++#ifdef CONFIG_SCHED_ADAPTIVE
++	case SCHED_ADAPTIVE:
++#endif
+ 		ret = 0;
+ 		break;
+ 	}
+@@ -1565,6 +1572,9 @@
+ 	case SCHED_BATCH:
+ 	case SCHED_IDLE:
+ 	case SCHED_EXT:
++#ifdef CONFIG_SCHED_ADAPTIVE
++	case SCHED_ADAPTIVE:
++#endif
+ 		ret = 0;
+ 	}
+ 	return ret;
+--- a/kernel/sched/Makefile
++++ b/kernel/sched/Makefile
+@@ -32,3 +32,5 @@
+ obj-y += fair.o
+ obj-y += build_policy.o
+ obj-y += build_utility.o
++
++obj-$(CONFIG_SCHED_ADAPTIVE) += adaptive.o
+--- a/kernel/Kconfig.preempt
++++ b/kernel/Kconfig.preempt
+@@ -159,3 +159,11 @@
+ 	  For more information:
+ 	    Documentation/scheduler/sched-ext.rst
+ 	    https://github.com/sched-ext/scx
++
++config SCHED_ADAPTIVE
++	bool "Arria10 opt-in adaptive two-queue experiment scheduler"
++	depends on DEBUG_FS && HIGH_RES_TIMERS && !SCHED_CORE
++	default n
++	help
++	  Experimental root-controlled per-thread two-queue Round Robin class.
++	  Provides debugfs adaptive/enroll, decision and state. Not for production.
+--- a/kernel/sched/adaptive.c
++++ b/kernel/sched/adaptive.c
+@@ -0,0 +1,726 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Arria10 opt-in two-queue experiment scheduler. Not a production policy. */
++#include <linux/mmu_context.h>
++#include "sched.h"
++#include <linux/debugfs.h>
++#include <linux/seq_file.h>
++#include <linux/uaccess.h>
++#include <linux/pid.h>
++#include <linux/capability.h>
++#include <linux/mutex.h>
++#define CREATE_TRACE_POINTS
++#include <trace/events/adaptive.h>
++#ifdef CONFIG_EVENT_TRACING
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, ts_ns) == 8);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, selection_id) == 16);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, decision_id) == 24);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, slice_decision_id) == 32);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, decision_received_ns) == 40);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, decision_age_ns) == 48);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, effective_slice_ns) == 56);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, remaining_ns) == 64);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, timer_ns) == 72);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, requested_slice_ns) == 80);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_slice_ns) == 88);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_effective_slice_ns) == 96);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_remaining_ns) == 104);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_id) == 112);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, wait_cpu_ns) == 120);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, wait_io_ns) == 128);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, cpu) == 136);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, prev_tid) == 140);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, selected_tid) == 144);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, selected_queue) == 148);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, running_tid) == 152);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, running_queue) == 156);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, runnable_cpu) == 160);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, runnable_io) == 164);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, waiting_cpu) == 168);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, waiting_io) == 172);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, fresh_slice) == 176);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, decision_used) == 180);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, origin) == 184);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, slice_origin) == 188);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reason) == 192);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_queue) == 196);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_selected_tid) == 200);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_fresh_slice) == 204);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_reason) == 208);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, reference_valid) == 212);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, changed_queue) == 216);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, changed_slice) == 220);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, switched) == 224);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, queue_from_decision) == 228);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, slice_from_decision) == 232);
++static_assert(offsetof(struct trace_event_raw_scheduler_choice, first_use) == 236);
++static_assert(sizeof(struct trace_event_raw_scheduler_choice) == 240);
++#endif
++
++
++#define AD_SLICE_MIN 250000ULL
++#define AD_SLICE_MAX 4000000ULL
++#define AD_SLICE_DEFAULT 1000000ULL
++#define AD_STARVE_NS 20000000ULL
++#define AD_PERIOD_NS 100000000ULL
++#define AD_BUDGET_NS 99000000ULL
++
++struct ad_decision {
++	u64 generation, slice_ns, received_ns, ttl_ns;
++	u32 preferred_queue, origin;
++};
++static DEFINE_RAW_SPINLOCK(ad_decision_lock);
++static DEFINE_MUTEX(ad_enroll_lock);
++static struct ad_decision ad_decision = { .slice_ns = AD_SLICE_DEFAULT };
++struct ad_reference { u64 generation, slice_ns; u32 preferred_queue; };
++static struct ad_reference ad_reference = {
++	.generation = 1, .slice_ns = AD_SLICE_DEFAULT, .preferred_queue = 1,
++};
++bool adaptive_instrument_enabled;
++unsigned int adaptive_instrument_cpu = 1;
++
++static struct ad_reference ad_read_reference(void)
++{
++	struct ad_reference r;
++	unsigned long flags;
++	raw_spin_lock_irqsave(&ad_decision_lock, flags);
++	r = ad_reference;
++	raw_spin_unlock_irqrestore(&ad_decision_lock, flags);
++	return r;
++}
++
++static struct ad_decision ad_read_decision(void)
++{
++	struct ad_decision d;
++	unsigned long flags;
++	raw_spin_lock_irqsave(&ad_decision_lock, flags);
++	d = ad_decision;
++	raw_spin_unlock_irqrestore(&ad_decision_lock, flags);
++	return d;
++}
++
++static bool ad_stale(const struct ad_decision *d, u64 now)
++{
++	return !d->generation || now - d->received_ns >= d->ttl_ns;
++}
++
++static void update_curr_adaptive(struct rq *rq)
++{
++	struct task_struct *p = rq->curr;
++	struct adaptive_rq *a = &rq->adaptive;
++	s64 delta;
++	if (p->sched_class != &adaptive_sched_class)
++		return;
++	delta = update_curr_common(rq);
++	if (delta <= 0)
++		return;
++	a->used_ns += delta;
++	if (p->adaptive_remaining_ns) {
++		if (delta >= p->adaptive_remaining_ns) {
++			p->adaptive_remaining_ns = 0;
++			if (!list_empty(&p->adaptive_node)) {
++				list_move_tail(&p->adaptive_node, &a->queue[p->adaptive_queue]);
++				p->adaptive_wait_ns = ktime_get_ns();
++			}
++		} else {
++			p->adaptive_remaining_ns -= delta;
++		}
++	}
++}
++
++static enum hrtimer_restart ad_timer(struct hrtimer *timer)
++{
++	struct adaptive_rq *a = container_of(timer, struct adaptive_rq, timer);
++	struct rq *rq = a->rq;
++	struct rq_flags rf;
++	rq_lock(rq, &rf);
++	update_rq_clock(rq);
++	update_curr_adaptive(rq);
++	resched_curr(rq);
++	rq_unlock(rq, &rf);
++	return HRTIMER_NORESTART;
++}
++
++void init_adaptive_rq(struct rq *rq)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	INIT_LIST_HEAD(&a->queue[0]);
++	INIT_LIST_HEAD(&a->queue[1]);
++	a->rq = rq;
++	a->last_queue = 1;
++	hrtimer_init(&a->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_PINNED);
++	a->timer.function = ad_timer;
++}
++
++static void enqueue_task_adaptive(struct rq *rq, struct task_struct *p, int flags)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	WARN_ON_ONCE(!list_empty(&p->adaptive_node));
++	list_add_tail(&p->adaptive_node, &a->queue[p->adaptive_queue]);
++	a->nr[p->adaptive_queue]++;
++	p->adaptive_wait_ns = ktime_get_ns();
++	if (flags & ENQUEUE_WAKEUP) {
++		p->adaptive_remaining_ns = 0;
++		a->wakeups++;
++	}
++	add_nr_running(rq, 1);
++}
++
++static bool dequeue_task_adaptive(struct rq *rq, struct task_struct *p, int flags)
++{
++	update_curr_adaptive(rq);
++	if (!list_empty(&p->adaptive_node)) {
++		list_del_init(&p->adaptive_node);
++		rq->adaptive.nr[p->adaptive_queue]--;
++		sub_nr_running(rq, 1);
++	}
++	return true;
++}
++
++static u64 ad_wait(struct rq *rq, unsigned int q, u64 now)
++{
++	struct task_struct *p;
++	u64 oldest = 0;
++	list_for_each_entry(p, &rq->adaptive.queue[q], adaptive_node) {
++		if (p == rq->curr)
++			continue;
++		oldest = max(oldest, now >= p->adaptive_wait_ns ? now - p->adaptive_wait_ns : 0);
++	}
++	return oldest;
++}
++
++static void ad_arm(struct rq *rq, struct task_struct *p, u64 now)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	u64 duration = p->adaptive_remaining_ns;
++	if (rq->cfs.h_nr_running)
++		duration = min(duration, AD_BUDGET_NS > a->used_ns ?
++				AD_BUDGET_NS - a->used_ns : 1ULL);
++	p->adaptive_timer_ns = max(duration, 1ULL);
++	hrtimer_start(&a->timer, ns_to_ktime(p->adaptive_timer_ns),
++		      HRTIMER_MODE_REL_PINNED);
++}
++
++
++/* Same queue rules for actual policy and read-only one-step fixed reference. */
++static unsigned int ad_choose_queue(struct adaptive_rq *a, unsigned int q,
++				    const u64 wait[2], u32 *reason)
++{
++	if (a->nr[0] && wait[0] >= AD_STARVE_NS && wait[0] >= wait[1]) {
++		if (q != 0)
++			*reason |= AD_REASON_AGE;
++		q = 0;
++	} else if (a->nr[1] && wait[1] >= AD_STARVE_NS) {
++		if (q != 1)
++			*reason |= AD_REASON_AGE;
++		q = 1;
++	}
++	if (!a->nr[q]) {
++		*reason |= AD_REASON_EMPTY;
++		q ^= 1;
++	}
++	return q;
++}
++
++static void ad_pending_context(struct adaptive_rq *a,
++			       const struct ad_decision *d, u64 now)
++{
++	struct adaptive_choice *c = &a->choice;
++	memset(c, 0, sizeof(*c));
++	c->selected_queue = -1;
++	c->reference_queue = -1;
++	c->decision_id = d->generation;
++	c->decision_received_ns = d->received_ns;
++	c->decision_age_ns = now >= d->received_ns ? now - d->received_ns : 0;
++	c->origin = d->origin;
++	c->requested_slice_ns = ad_stale(d, now) ? AD_SLICE_DEFAULT : d->slice_ns;
++	c->reason = ad_stale(d, now) ?
++		(d->generation ? AD_REASON_TTL : AD_REASON_NO_DECISION) : AD_REASON_DECISION;
++}
++
++static struct task_struct *pick_task_adaptive(struct rq *rq)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	struct ad_decision d;
++	struct task_struct *p;
++	u64 now = ktime_get_ns(), wait[2], slice;
++	unsigned int q;
++	u32 reason = 0;
++	bool stale, fresh;
++	update_curr_adaptive(rq);
++	if (!(a->nr[0] + a->nr[1]))
++		return NULL;
++	if (!a->period_ns || now - a->period_ns >= AD_PERIOD_NS) {
++		a->period_ns = now;
++		a->used_ns = 0;
++	}
++	/* Reserve at least 1ms in every 100ms for ordinary fair tasks. */
++	if (a->used_ns >= AD_BUDGET_NS && rq->cfs.h_nr_running) {
++		if (a->record_selection) {
++			struct ad_reference ref = ad_read_reference();
++			d = ad_read_decision();
++			ad_pending_context(a, &d, now);
++			a->choice.reason |= AD_REASON_RESERVE;
++			a->choice.reference_reason = AD_REASON_RESERVE;
++			a->choice.reference_id = ref.generation;
++			a->choice.reference_slice_ns = ref.slice_ns;
++			a->choice.reference_valid = 1;
++			a->choice.wait_cpu_ns = ad_wait(rq, 0, now);
++			a->choice.wait_io_ns = ad_wait(rq, 1, now);
++			a->choice_valid = true;
++		}
++		hrtimer_start(&a->timer, ns_to_ktime(max(1ULL,
++			AD_PERIOD_NS - (now - a->period_ns))), HRTIMER_MODE_REL_PINNED);
++		return NULL;
++	}
++	d = ad_read_decision();
++	stale = ad_stale(&d, now);
++	q = stale ? (a->last_queue ^ 1) : d.preferred_queue;
++	slice = stale ? AD_SLICE_DEFAULT : d.slice_ns;
++	wait[0] = ad_wait(rq, 0, now);
++	wait[1] = ad_wait(rq, 1, now);
++	q = ad_choose_queue(a, q, wait, &reason);
++	if (reason & AD_REASON_AGE)
++		a->overrides++;
++	p = list_first_entry(&a->queue[q], struct task_struct, adaptive_node);
++	fresh = !p->adaptive_remaining_ns;
++	if (a->record_selection) {
++		struct adaptive_choice *c = &a->choice;
++		struct ad_reference ref = ad_read_reference();
++		struct task_struct *rp;
++		u32 rr = 0;
++		unsigned int rqidx = ad_choose_queue(a, ref.preferred_queue, wait, &rr);
++		rp = list_first_entry(&a->queue[rqidx], struct task_struct, adaptive_node);
++		ad_pending_context(a, &d, now);
++		c->selected_tid = task_pid_nr(p);
++		c->selected_queue = q;
++		c->reason |= reason;
++		c->fresh_slice = fresh;
++		c->queue_from_decision = !stale && !(reason & (AD_REASON_AGE | AD_REASON_EMPTY));
++		c->slice_from_decision = !stale && fresh;
++		c->decision_used = c->queue_from_decision || c->slice_from_decision;
++		c->wait_cpu_ns = wait[0];
++		c->wait_io_ns = wait[1];
++		c->reference_id = ref.generation;
++		c->reference_queue = rqidx;
++		c->reference_selected_tid = task_pid_nr(rp);
++		c->reference_slice_ns = ref.slice_ns;
++		c->reference_fresh_slice = !rp->adaptive_remaining_ns;
++		c->reference_effective_slice_ns = c->reference_fresh_slice ? ref.slice_ns : rp->adaptive_slice_ns;
++		c->reference_remaining_ns = c->reference_fresh_slice ? ref.slice_ns : rp->adaptive_remaining_ns;
++		c->reference_reason = rr | (c->reference_fresh_slice ? 0 : AD_REASON_RETAINED);
++		c->reference_valid = 1;
++		a->choice_valid = true;
++	}
++	if (fresh) {
++		p->adaptive_remaining_ns = slice;
++		p->adaptive_slice_ns = slice;
++		p->adaptive_slice_generation = stale ? 0 : d.generation;
++		p->adaptive_slice_origin = stale ? 0 : d.origin;
++	}
++	a->last_queue = q;
++	a->last_tid = task_pid_nr(p);
++	a->last_dispatch_ns = now;
++	a->last_generation = stale ? 0 : d.generation;
++	ad_arm(rq, p, now);
++	return p;
++}
++
++/* Called only at the final core __schedule picked: commit point. */
++void adaptive_record_choice(struct rq *rq, struct task_struct *prev,
++			    struct task_struct *next)
++{
++	struct adaptive_rq *a = &rq->adaptive;
++	struct adaptive_choice c;
++	u64 now = ktime_get_ns();
++	bool selected_adaptive = next->sched_class == &adaptive_sched_class;
++	bool pending_matches = a->choice_valid &&
++		(((a->choice.reason & AD_REASON_RESERVE) &&
++		  !sched_class_above(next->sched_class, &adaptive_sched_class)) ||
++		 (selected_adaptive && a->choice.selected_tid == task_pid_nr(next)));
++	if (pending_matches) {
++		c = a->choice;
++	} else {
++		memset(&c, 0, sizeof(c));
++		c.selected_queue = c.reference_queue = -1;
++		c.reason = !(a->nr[0] + a->nr[1]) ? AD_REASON_NO_ADAPTIVE :
++			(sched_class_above(next->sched_class, &adaptive_sched_class) ?
++			 AD_REASON_HIGHER : AD_REASON_OTHER);
++		c.wait_cpu_ns = ad_wait(rq, 0, now);
++		c.wait_io_ns = ad_wait(rq, 1, now);
++	}
++	c.ts_ns = now;
++	c.selection_id = ++a->selection_sequence;
++	c.cpu = cpu_of(rq);
++	c.prev_tid = task_pid_nr(prev);
++	c.selected_tid = task_pid_nr(next);
++	c.running_tid = task_pid_nr(prev);
++	c.running_queue = prev->sched_class == &adaptive_sched_class ? prev->adaptive_queue : -1;
++	c.selected_queue = selected_adaptive ? next->adaptive_queue : -1;
++	c.runnable_cpu = a->nr[0];
++	c.runnable_io = a->nr[1];
++	c.waiting_cpu = a->nr[0];
++	c.waiting_io = a->nr[1];
++	if (prev->sched_class == &adaptive_sched_class && !list_empty(&prev->adaptive_node)) {
++		if (prev->adaptive_queue == 0 && c.waiting_cpu)
++			c.waiting_cpu--;
++		if (prev->adaptive_queue == 1 && c.waiting_io)
++			c.waiting_io--;
++	}
++	c.switched = prev != next;
++	if (!c.switched)
++		c.reason |= AD_REASON_SAME_TASK;
++	if (c.decision_received_ns)
++		c.decision_age_ns = now >= c.decision_received_ns ? now - c.decision_received_ns : 0;
++	if (selected_adaptive) {
++		c.effective_slice_ns = next->adaptive_slice_ns;
++		c.remaining_ns = next->adaptive_remaining_ns;
++		c.timer_ns = next->adaptive_timer_ns;
++		c.slice_decision_id = next->adaptive_slice_generation;
++		c.slice_origin = next->adaptive_slice_origin;
++		if (!c.fresh_slice)
++			c.reason |= AD_REASON_RETAINED;
++	} else {
++		c.decision_used = c.queue_from_decision = c.slice_from_decision = 0;
++	}
++	if (c.reference_valid) {
++		c.changed_queue = c.selected_queue != c.reference_queue;
++		c.changed_slice = c.effective_slice_ns != c.reference_effective_slice_ns;
++	}
++	if (c.decision_used && c.decision_id && c.decision_id != a->last_used_generation) {
++		c.first_use = 1;
++		a->last_used_generation = c.decision_id;
++		a->choice_first_uses++;
++	}
++	if (selected_adaptive)
++		a->choice_adaptive++;
++	if (c.runnable_cpu && c.runnable_io)
++		a->choice_both_runnable++;
++	if (c.waiting_cpu && c.waiting_io)
++		a->choice_both_waiting++;
++	if (c.changed_queue)
++		a->choice_changed_queue++;
++	if (c.changed_slice)
++		a->choice_changed_slice++;
++	if (trace_scheduler_choice_enabled()) {
++		trace_scheduler_choice(&c);
++		a->choice_events++;
++	}
++}
++
++static void put_prev_task_adaptive(struct rq *rq, struct task_struct *p,
++				   struct task_struct *next)
++{
++	update_curr_adaptive(rq);
++	if (!list_empty(&p->adaptive_node))
++		p->adaptive_wait_ns = ktime_get_ns();
++}
++
++static void set_next_task_adaptive(struct rq *rq, struct task_struct *p, bool first)
++{
++	p->se.exec_start = rq_clock_task(rq);
++	p->adaptive_wait_ns = ktime_get_ns();
++	if (!p->adaptive_remaining_ns) {
++		p->adaptive_remaining_ns = AD_SLICE_DEFAULT;
++		p->adaptive_slice_ns = AD_SLICE_DEFAULT;
++		p->adaptive_slice_generation = 0;
++		p->adaptive_slice_origin = 0;
++	}
++	ad_arm(rq, p, ktime_get_ns());
++}
++
++static void task_tick_adaptive(struct rq *rq, struct task_struct *p, int queued)
++{
++	update_curr_adaptive(rq);
++	if (!p->adaptive_remaining_ns)
++		resched_curr(rq);
++}
++
++static void yield_task_adaptive(struct rq *rq)
++{
++	struct task_struct *p = rq->curr;
++	update_curr_adaptive(rq);
++	p->adaptive_remaining_ns = 0;
++	list_move_tail(&p->adaptive_node, &rq->adaptive.queue[p->adaptive_queue]);
++	p->adaptive_wait_ns = ktime_get_ns();
++	resched_curr(rq);
++}
++
++static void wakeup_preempt_adaptive(struct rq *rq, struct task_struct *p, int flags)
++{
++	/* Wakeups trigger selection; current task retains its remaining quantum. */
++	resched_curr(rq);
++}
++
++static void switched_to_adaptive(struct rq *rq, struct task_struct *p)
++{
++	resched_curr(rq);
++}
++
++static void prio_changed_adaptive(struct rq *rq, struct task_struct *p, int oldprio)
++{
++	resched_curr(rq);
++}
++
++#ifdef CONFIG_SMP
++static int select_task_rq_adaptive(struct task_struct *p, int cpu, int flags)
++{
++	if (cpumask_test_cpu(task_cpu(p), p->cpus_ptr))
++		return task_cpu(p);
++	return cpumask_any_and(p->cpus_ptr, cpu_online_mask);
++}
++static int balance_adaptive(struct rq *rq, struct task_struct *p, struct rq_flags *rf)
++{
++	return rq->adaptive.nr[0] + rq->adaptive.nr[1] != 0;
++}
++#endif
++
++static unsigned int get_rr_interval_adaptive(struct rq *rq, struct task_struct *p)
++{
++	return nsecs_to_jiffies(ad_read_decision().slice_ns);
++}
++
++DEFINE_SCHED_CLASS(adaptive) = {
++	.enqueue_task = enqueue_task_adaptive,
++	.dequeue_task = dequeue_task_adaptive,
++	.yield_task = yield_task_adaptive,
++	.wakeup_preempt = wakeup_preempt_adaptive,
++	.pick_task = pick_task_adaptive,
++	.put_prev_task = put_prev_task_adaptive,
++	.set_next_task = set_next_task_adaptive,
++#ifdef CONFIG_SMP
++	.balance = balance_adaptive,
++	.select_task_rq = select_task_rq_adaptive,
++	.set_cpus_allowed = set_cpus_allowed_common,
++#endif
++	.task_tick = task_tick_adaptive,
++	.switched_to = switched_to_adaptive,
++	.prio_changed = prio_changed_adaptive,
++	.get_rr_interval = get_rr_interval_adaptive,
++	.update_curr = update_curr_adaptive,
++};
++
++static ssize_t ad_enroll_write(struct file *f, const char __user *user,
++			       size_t len, loff_t *off)
++{
++	char buf[80], extra;
++	int tid, q, ret;
++	struct task_struct *p;
++	struct sched_param param = { .sched_priority = 0 };
++	struct rq_flags rf;
++	struct rq *rq;
++	if (!capable(CAP_SYS_NICE))
++		return -EPERM;
++	if (!len || len >= sizeof(buf) || copy_from_user(buf, user, len))
++		return -EINVAL;
++	buf[len] = 0;
++	if (sscanf(buf, "%d %d %c", &tid, &q, &extra) != 2 || tid <= 0 || q < -1 || q > 1)
++		return -EINVAL;
++	rcu_read_lock();
++	p = find_task_by_vpid(tid);
++	if (p)
++		get_task_struct(p);
++	rcu_read_unlock();
++	if (!p)
++		return -ESRCH;
++	mutex_lock(&ad_enroll_lock);
++	if (p->flags & PF_KTHREAD) {
++		ret = -EINVAL;
++		goto out;
++	}
++	if (q == -1) {
++		ret = p->policy == SCHED_ADAPTIVE ?
++			sched_setscheduler_nocheck(p, SCHED_NORMAL, &param) : 0;
++		goto out;
++	}
++	if (p->policy != SCHED_NORMAL && p->policy != SCHED_ADAPTIVE) {
++		ret = -EINVAL;
++		goto out;
++	}
++	if (p->policy == SCHED_ADAPTIVE) {
++		ret = sched_setscheduler_nocheck(p, SCHED_NORMAL, &param);
++		if (ret)
++			goto out;
++	}
++	rq = task_rq_lock(p, &rf);
++	p->adaptive_queue = q;
++	p->adaptive_remaining_ns = 0;
++	task_rq_unlock(rq, p, &rf);
++	ret = sched_setscheduler_nocheck(p, SCHED_ADAPTIVE | SCHED_RESET_ON_FORK, &param);
++out:
++	mutex_unlock(&ad_enroll_lock);
++	put_task_struct(p);
++	return ret ? ret : len;
++}
++
++static ssize_t ad_decision_write(struct file *f, const char __user *user,
++				 size_t len, loff_t *off)
++{
++	char buf[120], extra;
++	unsigned long long gen, slice;
++	unsigned int q, ttl, origin = 0;
++	int fields;
++	unsigned long flags;
++	if (!capable(CAP_SYS_NICE))
++		return -EPERM;
++	if (!len || len >= sizeof(buf) || copy_from_user(buf, user, len))
++		return -EINVAL;
++	buf[len] = 0;
++	/* Reject signed lexical forms rather than scanf's unsigned wraparound. */
++	if (strchr(buf, '-'))
++		return -EINVAL;
++	fields = sscanf(buf, "%llu %u %llu %u %u %c", &gen, &q, &slice, &ttl, &origin, &extra);
++	if (fields == 4) {
++		if (sscanf(buf, "%llu %u %llu %u %c", &gen, &q, &slice, &ttl, &extra) != 4)
++			return -EINVAL;
++		origin = 0;
++	} else if (fields != 5) {
++		return -EINVAL;
++	}
++	if (!gen || q > 1 || origin > 5 || slice < AD_SLICE_MIN || slice > AD_SLICE_MAX || !ttl || ttl > 1000)
++		return -EINVAL;
++	raw_spin_lock_irqsave(&ad_decision_lock, flags);
++	if (gen <= ad_decision.generation) {
++		raw_spin_unlock_irqrestore(&ad_decision_lock, flags);
++		return -ESTALE;
++	}
++	ad_decision.generation = gen;
++	ad_decision.preferred_queue = q;
++	ad_decision.origin = origin;
++	ad_decision.slice_ns = slice;
++	ad_decision.ttl_ns = (u64)ttl * NSEC_PER_MSEC;
++	ad_decision.received_ns = ktime_get_ns();
++	raw_spin_unlock_irqrestore(&ad_decision_lock, flags);
++	return len;
++}
++
++
++static ssize_t ad_reference_write(struct file *f, const char __user *user,
++				  size_t len, loff_t *off)
++{
++	char buf[100], extra;
++	unsigned int q;
++	unsigned long long slice;
++	unsigned long flags;
++	if (!capable(CAP_SYS_NICE))
++		return -EPERM;
++	if (!len || len >= sizeof(buf) || copy_from_user(buf, user, len))
++		return -EINVAL;
++	buf[len] = 0;
++	if (strchr(buf, '-') || sscanf(buf, "%u %llu %c", &q, &slice, &extra) != 2 ||
++	    q > 1 || slice < AD_SLICE_MIN || slice > AD_SLICE_MAX)
++		return -EINVAL;
++	raw_spin_lock_irqsave(&ad_decision_lock, flags);
++	ad_reference.preferred_queue = q;
++	ad_reference.slice_ns = slice;
++	ad_reference.generation++;
++	raw_spin_unlock_irqrestore(&ad_decision_lock, flags);
++	return len;
++}
++
++static ssize_t ad_reference_read(struct file *f, char __user *user,
++				 size_t len, loff_t *off)
++{
++	struct ad_reference ref = ad_read_reference();
++	char buf[100];
++	int n = scnprintf(buf, sizeof(buf), "%u %llu %llu\n",
++			ref.preferred_queue, ref.slice_ns, ref.generation);
++	return simple_read_from_buffer(user, len, off, buf, n);
++}
++
++static ssize_t ad_instrument_write(struct file *f, const char __user *user,
++				   size_t len, loff_t *off)
++{
++	char buf[80], extra;
++	unsigned int enabled, cpu = num_possible_cpus() > 1 ? 1 : 0;
++	int fields;
++	if (!capable(CAP_SYS_NICE))
++		return -EPERM;
++	if (!len || len >= sizeof(buf) || copy_from_user(buf, user, len))
++		return -EINVAL;
++	buf[len] = 0;
++	if (strchr(buf, '-'))
++		return -EINVAL;
++	fields = sscanf(buf, "%u %u %c", &enabled, &cpu, &extra);
++	if (fields == 1) {
++		if (sscanf(buf, "%u %c", &enabled, &extra) != 1)
++			return -EINVAL;
++	} else if (fields != 2) {
++		return -EINVAL;
++	}
++	if (enabled > 1 || cpu >= nr_cpu_ids || !cpu_possible(cpu))
++		return -EINVAL;
++	WRITE_ONCE(adaptive_instrument_cpu, cpu);
++	WRITE_ONCE(adaptive_instrument_enabled, !!enabled);
++	return len;
++}
++
++static ssize_t ad_instrument_read(struct file *f, char __user *user,
++				  size_t len, loff_t *off)
++{
++	char buf[40];
++	int n = scnprintf(buf, sizeof(buf), "%u %u\n",
++		READ_ONCE(adaptive_instrument_enabled), READ_ONCE(adaptive_instrument_cpu));
++	return simple_read_from_buffer(user, len, off, buf, n);
++}
++
++static int ad_state_show(struct seq_file *m, void *v)
++{
++	struct ad_decision d = ad_read_decision();
++	struct ad_reference ref = ad_read_reference();
++	u64 now = ktime_get_ns();
++	int cpu, target = cpu_online(1) ? 1 : 0;
++	bool first_cpu = true;
++	seq_printf(m, "{\"v\":1,\"generation\":%llu,\"preferred_queue\":%u,\"slice_ns\":%llu,\"stale\":%s,\"received_ns\":%llu,\"expires_ns\":%llu,",
++		d.generation, d.preferred_queue, d.slice_ns,
++		ad_stale(&d, now) ? "true" : "false", d.received_ns, d.received_ns + d.ttl_ns);
++	seq_printf(m, "\"origin\":%u,\"snapshot_ns\":%llu,\"instrumentation_enabled\":%s,\"instrumentation_cpu\":%u,\"reference_queue\":%u,\"reference_slice_ns\":%llu,\"reference_id\":%llu,",
++		d.origin, now, READ_ONCE(adaptive_instrument_enabled) ? "true" : "false",
++		READ_ONCE(adaptive_instrument_cpu), ref.preferred_queue, ref.slice_ns, ref.generation);
++	/* Flat target-core snapshot for small C controllers. */
++	{
++		struct rq *rq = cpu_rq(target);
++		struct adaptive_rq *a = &rq->adaptive;
++		struct rq_flags rf;
++		rq_lock_irqsave(rq, &rf);
++		seq_printf(m, "\"cpu\":%d,\"q_cpu\":%u,\"q_io\":%u,\"wait_cpu_ns\":%llu,\"wait_io_ns\":%llu,\"wakeups\":%llu,\"overrides\":%llu,\"last_tid\":%d,\"last_dispatch_ns\":%llu,\"last_generation\":%llu,",
++			target, a->nr[0], a->nr[1], ad_wait(rq, 0, now), ad_wait(rq, 1, now),
++			a->wakeups, a->overrides, a->last_tid, a->last_dispatch_ns, a->last_generation);
++		seq_printf(m, "\"selection_count\":%llu,\"adaptive_selection_count\":%llu,\"both_runnable_selection_count\":%llu,\"both_waiting_selection_count\":%llu,\"changed_queue_selection_count\":%llu,\"changed_slice_selection_count\":%llu,\"decision_first_use_count\":%llu,\"choice_trace_event_count\":%llu,",
++			a->selection_sequence, a->choice_adaptive, a->choice_both_runnable,
++			a->choice_both_waiting, a->choice_changed_queue, a->choice_changed_slice,
++			a->choice_first_uses, a->choice_events);
++		rq_unlock_irqrestore(rq, &rf);
++	}
++	seq_puts(m, "\"cpus\":[");
++	for_each_online_cpu(cpu) {
++		struct rq *rq = cpu_rq(cpu);
++		struct rq_flags rf;
++		rq_lock_irqsave(rq, &rf);
++		seq_printf(m, "%s{\"cpu\":%d,\"q_cpu\":%u,\"q_io\":%u}",
++			first_cpu ? "" : ",", cpu, rq->adaptive.nr[0], rq->adaptive.nr[1]);
++		first_cpu = false;
++		rq_unlock_irqrestore(rq, &rf);
++	}
++	seq_puts(m, "]}\n");
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(ad_state);
++static const struct file_operations ad_enroll_fops = { .write = ad_enroll_write, .llseek = noop_llseek };
++static const struct file_operations ad_decision_fops = { .write = ad_decision_write, .llseek = noop_llseek };
++static const struct file_operations ad_reference_fops = {
++	.read = ad_reference_read, .write = ad_reference_write, .llseek = noop_llseek,
++};
++static const struct file_operations ad_instrument_fops = {
++	.read = ad_instrument_read, .write = ad_instrument_write, .llseek = noop_llseek,
++};
++static int __init ad_debugfs_init(void)
++{
++	struct dentry *dir = debugfs_create_dir("adaptive", NULL);
++	debugfs_create_file("enroll", 0200, dir, NULL, &ad_enroll_fops);
++	debugfs_create_file("decision", 0200, dir, NULL, &ad_decision_fops);
++	debugfs_create_file("state", 0400, dir, NULL, &ad_state_fops);
++	debugfs_create_file("reference", 0600, dir, NULL, &ad_reference_fops);
++	debugfs_create_file("instrument", 0600, dir, NULL, &ad_instrument_fops);
++	return 0;
++}
++late_initcall(ad_debugfs_init);

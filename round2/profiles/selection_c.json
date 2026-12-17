@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "name": "selection_c",
+  "cycles": 2,
+  "phases": [
+    {
+      "name": "sparse",
+      "seconds": 4,
+      "rate": 250,
+      "burst": 1,
+      "work_iterations": 768,
+      "guard_ms": 150
+    },
+    {
+      "name": "continuous",
+      "seconds": 4,
+      "rate": 9000,
+      "burst": 9,
+      "work_iterations": 14336,
+      "guard_ms": 150
+    },
+    {
+      "name": "burst",
+      "seconds": 4,
+      "rate": 2400,
+      "burst": 72,
+      "work_iterations": 10240,
+      "guard_ms": 150
+    }
+  ]
+}

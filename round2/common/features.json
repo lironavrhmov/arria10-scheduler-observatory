@@ -1,0 +1,44 @@
+{
+  "v": 2,
+  "names": [
+    "bias",
+    "q_cpu/8_clip4",
+    "q_io/4_clip4",
+    "wait_cpu_ns/20ms_clip4",
+    "wait_io_ns/20ms_clip4",
+    "wakeups_hz/5000_clip4",
+    "prior_udp_p99_ns/1ms_clip100",
+    "prior_preferred_queue",
+    "prior_slice_ns/4ms",
+    "observed_udp_pps/20000_clip4",
+    "processing_cpu_p99_ns/1ms_clip100",
+    "periodic_response_p99_ns/20ms_clip100",
+    "periodic_missed_fraction",
+    "memory_bytes_per_s/256MiB_clip8",
+    "ewma_udp_pps/20000_clip4",
+    "ewma_udp_p99_ns/1ms_clip100",
+    "prior_compute_rate/48287.82338643334_clip4",
+    "stats_age/1.5s_clip1",
+    "has_processing_timing",
+    "has_periodic_completions",
+    "has_memory_bytes",
+    "history_has_2_samples"
+  ],
+  "legacy_prefix": 9,
+  "normalization": "fixed causal input scales, not fit from final data",
+  "ewma_alpha": 0.5,
+  "tree_inputs": "allnewmodelsfloat32cast beforefit/predict; frozenlegacydouble",
+  "target_heads": [
+    "udp_wake_p99_ms",
+    "compute_ratio",
+    "processing_wall_p99_ms",
+    "periodic_miss_fraction"
+  ],
+  "timestamps": "per-event feature_timestamps; features_available_ns<=proposal ts_ns; datasets enforcefeatures_available_ns<=alloutcome-windowstarts",
+  "new_model_masked_indices": [
+    7,
+    8
+  ],
+  "active_new_model_features": 20,
+  "mask_reason": "constant-action trials do not identify previous-action effects; same mask retained with extra exploration for safe architecture comparison"
+}

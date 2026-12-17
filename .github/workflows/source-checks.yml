@@ -1,0 +1,29 @@
+name: Source checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install model test dependencies
+        run: python -m pip install -r round2/control/requirements.txt
+      - name: Dashboard backend
+        run: python -m unittest discover -s pc -p 'test_v2_server.py' -v
+      - name: Lossless choice protocol
+        run: python -m unittest discover -s round2/tests -p 'test_choice_wire.py' -v
+      - name: Model inference and export
+        run: python -m unittest discover -s round2/control -p 'test_models.py' -v
+      - name: Frontend regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python pc/test_frontend.py | node
+          python pc/test_v2_frontend.py | node

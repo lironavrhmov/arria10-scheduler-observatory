@@ -1,0 +1,261 @@
+{
+  "schema_version": 2,
+  "event": "adaptive:scheduler_choice",
+  "entry_size": 240,
+  "common_header_size": 8,
+  "fields": [
+    {
+      "name": "ts_ns",
+      "offset": 8,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "selection_id",
+      "offset": 16,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "decision_id",
+      "offset": 24,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "slice_decision_id",
+      "offset": 32,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "decision_received_ns",
+      "offset": 40,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "decision_age_ns",
+      "offset": 48,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "effective_slice_ns",
+      "offset": 56,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "remaining_ns",
+      "offset": 64,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "timer_ns",
+      "offset": 72,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "requested_slice_ns",
+      "offset": 80,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "reference_slice_ns",
+      "offset": 88,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "reference_effective_slice_ns",
+      "offset": 96,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "reference_remaining_ns",
+      "offset": 104,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "reference_id",
+      "offset": 112,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "wait_cpu_ns",
+      "offset": 120,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "wait_io_ns",
+      "offset": 128,
+      "size": 8,
+      "signed": false
+    },
+    {
+      "name": "cpu",
+      "offset": 136,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "prev_tid",
+      "offset": 140,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "selected_tid",
+      "offset": 144,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "selected_queue",
+      "offset": 148,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "running_tid",
+      "offset": 152,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "running_queue",
+      "offset": 156,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "runnable_cpu",
+      "offset": 160,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "runnable_io",
+      "offset": 164,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "waiting_cpu",
+      "offset": 168,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "waiting_io",
+      "offset": 172,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "fresh_slice",
+      "offset": 176,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "decision_used",
+      "offset": 180,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "origin",
+      "offset": 184,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "slice_origin",
+      "offset": 188,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "reason",
+      "offset": 192,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "reference_queue",
+      "offset": 196,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "reference_selected_tid",
+      "offset": 200,
+      "size": 4,
+      "signed": true
+    },
+    {
+      "name": "reference_fresh_slice",
+      "offset": 204,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "reference_reason",
+      "offset": 208,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "reference_valid",
+      "offset": 212,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "changed_queue",
+      "offset": 216,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "changed_slice",
+      "offset": 220,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "switched",
+      "offset": 224,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "queue_from_decision",
+      "offset": 228,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "slice_from_decision",
+      "offset": 232,
+      "size": 4,
+      "signed": false
+    },
+    {
+      "name": "first_use",
+      "offset": 236,
+      "size": 4,
+      "signed": false
+    }
+  ],
+  "validation": "compile_time_asserts_and_runtime_tracefs_required"
+}

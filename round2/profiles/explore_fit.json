@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "name": "explore_fit",
+  "cycles": 2,
+  "phases": [
+    {
+      "name": "continuous",
+      "seconds": 9,
+      "rate": 11000,
+      "burst": 11,
+      "work_iterations": 13312,
+      "guard_ms": 150
+    },
+    {
+      "name": "sparse",
+      "seconds": 9,
+      "rate": 350,
+      "burst": 1,
+      "work_iterations": 1280,
+      "guard_ms": 150
+    },
+    {
+      "name": "burst",
+      "seconds": 9,
+      "rate": 2500,
+      "burst": 100,
+      "work_iterations": 7168,
+      "guard_ms": 150
+    }
+  ]
+}

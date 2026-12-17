@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "name": "capture-stress-not-training",
+  "cycles": 2,
+  "phases": [
+    {
+      "name": "sparse",
+      "seconds": 10,
+      "rate": 200,
+      "burst": 1,
+      "work_iterations": 512,
+      "guard_ms": 100
+    },
+    {
+      "name": "burst",
+      "seconds": 10,
+      "rate": 2000,
+      "burst": 100,
+      "work_iterations": 8192,
+      "guard_ms": 100
+    },
+    {
+      "name": "continuous",
+      "seconds": 10,
+      "rate": 12000,
+      "burst": 12,
+      "work_iterations": 16384,
+      "guard_ms": 100
+    }
+  ]
+}
